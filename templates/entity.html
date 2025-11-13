@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+{% block title %}{{ entity.wikidata_id }} · MoMA linked data{% endblock %}
+{% block content %}
+  <article class="entity-detail">
+    <header>
+      <h2>Entity {{ entity.wikidata_id }}</h2>
+      <p>
+        This QID links {{ entity.artists|length }} artist record{{ 's' if entity.artists|length != 1 else '' }},
+        {{ entity.artworks|length }} artwork{{ 's' if entity.artworks|length != 1 else '' }},
+        and {{ entity.exhibitions|length }} exhibition record{{ 's' if entity.exhibitions|length != 1 else '' }}.
+      </p>
+      <div class="wikidata-actions">
+        <a class="button secondary" href="{{ wikidata_page_url }}" target="_blank" rel="noopener">Open on Wikidata ↗</a>
+        <button id="wikidata-btn" data-qid="{{ entity.wikidata_id }}">Refresh Wikidata data</button>
+        <span id="wikidata-status" class="muted"></span>
+      </div>
+      <div class="media-well">
+        <div class="media-stack">
+          <div
+            id="wikidata-image-container"
+            class="wikidata-image-container {% if not image_url and not wikidata_error %}hidden{% endif %}"
+          >
+            <a id="wikidata-image-link" href="{{ image_url }}" target="_blank" rel="noopener" class="{% if not image_url %}hidden{% endif %}">
+              <img
+                id="wikidata-image"
+                src="{{ image_url or '' }}"
+                data-initial-url="{{ image_url or '' }}"
+                alt="Wikidata P18 image for {{ entity.wikidata_id }}"
+                loading="lazy"
+              >
+            </a>
+            <p
+              id="wikidata-image-message"
+              class="muted {% if image_url %}hidden{% endif %}"
+            >
+              {% if wikidata_error %}
+                {{ wikidata_error }}
+              {% else %}
+                No P18 image available yet.
+              {% endif %}
+            </p>
+          </div>
+
+          {% if entity.artists %}
+            <div id="signature-section" class="signature-container">
+              <h4>Artist signature</h4>
+              <img
+                id="signature-image"
+                src="{{ signature_url or '' }}"
+                data-initial-url="{{ signature_url or '' }}"
+                class="{% if not signature_url %}hidden{% endif %}"
+                alt="Signature image from Wikidata"
+                loading="lazy"
+              >
+              <p
+                id="signature-message"
+                class="muted {% if signature_url %}hidden{% endif %}"
+              >
+                {% if signature_error %}
+                  {{ signature_error }}
+                {% else %}
+                  Signature not available yet.
+                {% endif %}
+              </p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <h3>Artists</h3>
+      {% if entity.artists %}
+        <table class="detail-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Nationality</th>
+              <th>Life dates</th>
+             </tr>
+          </thead>
+          <tbody>
+            {% for artist in entity.artists %}
+              <tr>
+                <td>
+                  {% if artist.moma_url %}
+                    <a href="{{ artist.moma_url }}" target="_blank" rel="noopener">{{ artist.raw.DisplayName }}</a>
+                  {% else %}
+                    {{ artist.raw.DisplayName }}
+                  {% endif %}
+                </td>
+                <td>{{ artist.raw.Nationality or '—' }}</td>
+                <td>{{ artist.raw.BeginDate or '?' }} – {{ artist.raw.EndDate or '?' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No artists in this dataset for this QID.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h3>Artworks</h3>
+      {% if entity.artworks %}
+        <table class="detail-table">
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>Title</th>
+              <th>Date</th>
+              <th>Medium</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for artwork in entity.artworks %}
+              <tr>
+                <td class="thumb-cell">
+                  <div
+                    class="entity-thumb artwork-thumb"
+                    data-title="{{ artwork.raw.Title | e }}"
+                    data-artist="{{ artwork.raw.Artist | e }}"
+                    data-fallback="{{ artwork.raw.ImageURL | e }}"
+                  >
+                    <span class="thumb-placeholder">Loading…</span>
+                  </div>
+                </td>
+                <td>
+                  {% if artwork.moma_url %}
+                    <a href="{{ artwork.moma_url }}" target="_blank" rel="noopener">{{ artwork.raw.Title or 'Untitled' }}</a>
+                  {% else %}
+                    {{ artwork.raw.Title or 'Untitled' }}
+                  {% endif %}
+                </td>
+                <td>{{ artwork.raw.Date or 'n.d.' }}</td>
+                <td>{{ artwork.raw.Medium or '—' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No artworks from Artworks.csv are linked to this QID.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h3>Exhibition records</h3>
+      {% if entity.exhibitions %}
+        <table class="detail-table">
+          <thead>
+            <tr>
+              <th>Display name</th>
+              <th>Role</th>
+              <th>Exhibition</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for record in entity.exhibitions %}
+              <tr>
+                <td>
+                  {% if record.participant_url %}
+                    <a href="{{ record.participant_url }}" target="_blank" rel="noopener">{{ record.raw.DisplayName }}</a>
+                  {% else %}
+                    {{ record.raw.DisplayName }}
+                  {% endif %}
+                </td>
+                <td>{{ record.raw.ExhibitionRole or '—' }}</td>
+                <td>
+                  {% if record.exhibition_url %}
+                    <strong><a href="{{ record.exhibition_url }}" target="_blank" rel="noopener">{{ record.raw.ExhibitionTitle }}</a></strong>
+                  {% else %}
+                    <strong>{{ record.raw.ExhibitionTitle }}</strong>
+                  {% endif %}
+                  <br>
+                  <small>{{ record.raw.ExhibitionCitationDate }}</small>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">No exhibition records for this QID.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h3>Raw Wikidata response</h3>
+      <pre id="wikidata-output" class="wikidata-output">Click “Fetch Wikidata JSON” to load details directly from Wikidata.</pre>
+    </section>
+  </article>
+
+  <script>
+    const btn = document.getElementById('wikidata-btn');
+    const statusEl = document.getElementById('wikidata-status');
+    const output = document.getElementById('wikidata-output');
+    const imageContainer = document.getElementById('wikidata-image-container');
+    const imageLink = document.getElementById('wikidata-image-link');
+    const imageEl = document.getElementById('wikidata-image');
+    const imageMessage = document.getElementById('wikidata-image-message');
+    const signatureSection = document.getElementById('signature-section');
+    const signatureImg = document.getElementById('signature-image');
+    const signatureMessage = document.getElementById('signature-message');
+
+    async function loadWikidata(auto = false) {
+      if (!btn) {
+        return;
+      }
+      btn.disabled = true;
+      if (statusEl) {
+        statusEl.textContent = auto ? 'Loading Wikidata…' : 'Refreshing…';
+      }
+      try {
+        const response = await fetch(`${window.location.pathname}/wikidata`);
+        const payload = await response.json();
+        if (payload.error && !payload.entity) {
+          output.textContent = payload.error;
+          if (imageContainer && imageMessage) {
+            imageContainer.classList.remove('hidden');
+            if (imageEl) {
+              imageEl.classList.add('hidden');
+            }
+            if (imageLink) {
+              imageLink.classList.add('hidden');
+            }
+            imageMessage.textContent = payload.error;
+            imageMessage.classList.remove('hidden');
+          }
+          if (signatureSection && signatureMessage) {
+            signatureImg?.classList.add('hidden');
+            signatureMessage.textContent = payload.error;
+            signatureMessage.classList.remove('hidden');
+          }
+          return;
+        }
+        if (payload.entity) {
+          output.textContent = JSON.stringify(payload.entity, null, 2);
+        }
+        const imageError = payload.image_error || payload.error;
+        if (payload.image_url && imageEl && imageContainer) {
+          imageEl.src = payload.image_url;
+          if (imageLink) {
+            imageLink.href = payload.image_url;
+            imageLink.classList.remove('hidden');
+          }
+          imageEl.classList.remove('hidden');
+          if (imageMessage) {
+            imageMessage.classList.add('hidden');
+          }
+          imageContainer.classList.remove('hidden');
+        } else if (imageContainer && imageMessage) {
+          if (imageEl) {
+            imageEl.classList.add('hidden');
+          }
+          if (imageLink) {
+            imageLink.classList.add('hidden');
+          }
+          imageMessage.textContent = imageError || 'No P18 image available.';
+          imageMessage.classList.remove('hidden');
+          imageContainer.classList.remove('hidden');
+        }
+
+        if (signatureSection) {
+          const signatureError = payload.signature_error || payload.error;
+          if (payload.signature_url && signatureImg) {
+            signatureImg.src = payload.signature_url;
+            signatureImg.classList.remove('hidden');
+            if (signatureMessage) {
+              signatureMessage.classList.add('hidden');
+            }
+          } else if (signatureMessage) {
+            signatureImg?.classList.add('hidden');
+            signatureMessage.textContent = signatureError || 'Signature not available yet.';
+            signatureMessage.classList.remove('hidden');
+          }
+        }
+      } catch (err) {
+        output.textContent = 'Failed to load Wikidata data.';
+        if (imageContainer && imageMessage) {
+          imageContainer.classList.remove('hidden');
+          if (imageEl) {
+            imageEl.classList.add('hidden');
+          }
+          if (imageLink) {
+            imageLink.classList.add('hidden');
+          }
+          imageMessage.textContent = 'Failed to load Wikidata data.';
+          imageMessage.classList.remove('hidden');
+        }
+        if (signatureSection && signatureMessage) {
+          signatureImg?.classList.add('hidden');
+          signatureMessage.textContent = 'Failed to load Wikidata data.';
+          signatureMessage.classList.remove('hidden');
+        }
+      } finally {
+        btn.disabled = false;
+        if (statusEl) {
+          statusEl.textContent = '';
+        }
+      }
+    }
+
+    if (btn) {
+      btn.addEventListener('click', () => loadWikidata(false));
+      const hasInitialImage = Boolean(imageEl && imageEl.dataset.initialUrl);
+      const hasInitialSignature = Boolean(signatureImg && signatureImg.dataset.initialUrl);
+      window.addEventListener('load', () => {
+        if (!hasInitialImage || (!hasInitialSignature && signatureSection)) {
+          loadWikidata(true);
+        }
+      });
+    }
+
+    document.querySelectorAll('.artwork-thumb').forEach((thumb) => {
+      const title = thumb.dataset.title;
+      const artist = thumb.dataset.artist;
+      const fallback = thumb.dataset.fallback;
+      if (!title) {
+        thumb.innerHTML = '';
+        if (fallback) {
+          const img = document.createElement('img');
+          img.src = fallback;
+          img.alt = 'Artwork image';
+          img.loading = 'lazy';
+          thumb.appendChild(img);
+        } else {
+          const span = document.createElement('span');
+          span.className = 'thumb-placeholder muted';
+          span.textContent = 'No data';
+          thumb.appendChild(span);
+        }
+        return;
+      }
+      const params = new URLSearchParams({ title });
+      if (artist) {
+        params.append('artist', artist);
+      }
+      fetch(`/artwork/image?${params.toString()}`)
+        .then((response) => response.json())
+        .then((payload) => {
+          thumb.innerHTML = '';
+          if (payload.image_url) {
+            const link = document.createElement('a');
+            if (payload.qid) {
+              link.href = `https://www.wikidata.org/wiki/${payload.qid}`;
+              link.target = '_blank';
+              link.rel = 'noopener';
+            }
+            const img = document.createElement('img');
+            img.src = payload.image_url;
+            img.alt = `Image for ${title}`;
+            img.loading = 'lazy';
+            link.appendChild(img);
+            thumb.appendChild(link);
+          } else if (fallback) {
+            const img = document.createElement('img');
+            img.src = fallback;
+            img.alt = `MoMA image for ${title}`;
+            img.loading = 'lazy';
+            thumb.appendChild(img);
+          } else {
+            const span = document.createElement('span');
+            span.className = 'thumb-placeholder muted';
+            span.textContent = payload.error || 'No image';
+            thumb.appendChild(span);
+          }
+        })
+        .catch(() => {
+          thumb.innerHTML = '';
+          if (fallback) {
+            const img = document.createElement('img');
+            img.src = fallback;
+            img.alt = `MoMA image for ${title}`;
+            img.loading = 'lazy';
+            thumb.appendChild(img);
+          } else {
+            const span = document.createElement('span');
+            span.className = 'thumb-placeholder muted';
+            span.textContent = 'Image unavailable';
+            thumb.appendChild(span);
+          }
+        });
+    });
+  </script>
+{% endblock %}

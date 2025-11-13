@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% block title %}Browse MoMA linked data{% endblock %}
+{% block content %}
+  <section class="filter-panel">
+    <form method="get" class="filter-form">
+      <div class="search-row">
+        <label for="search-input">Search by QID or name</label>
+        <div class="search-input-group">
+          <input id="search-input" type="text" name="q" value="{{ query }}" placeholder="e.g. Q5582 or van gogh">
+          <button type="submit">Search</button>
+        </div>
+      </div>
+      <div class="insights-panel" data-insights-panel>
+        <div class="summary-header">
+          <div>
+            <h2>Dataset insights</h2>
+            <p>{{ total_filtered }} entity{{ '' if total_filtered == 1 else 'ies' }} match your current filters.</p>
+          </div>
+          <div class="summary-meta">
+            <small class="muted">Total dataset size: {{ total_entities }} entities</small>
+            <button type="button" class="insights-toggle" data-insights-toggle aria-expanded="true">
+              Collapse insights
+            </button>
+          </div>
+        </div>
+        <div class="insights-body" data-insights-body>
+          <p class="flip-note">
+            Summary statistics live on the front of each card—click anywhere on a card to flip it and choose filter values on the back before applying below.
+          </p>
+          <div class="flip-card-grid">
+            {% for field in filter_fields %}
+              {% set stats = summary_stats.get(field, []) %}
+              <div class="flip-card" data-flip-card>
+                <div class="flip-card-inner">
+                  <div class="flip-card-face flip-card-front" data-flip-trigger="show" tabindex="0" role="button" aria-label="Show filters for {{ field }}">
+                    <div class="summary-card-header">
+                      <span class="summary-field">{{ field }}</span>
+                      <span class="summary-count">{{ stats|length }} top value{{ '' if stats|length == 1 else 's' }}</span>
+                    </div>
+                    {% if stats %}
+                      <ul class="summary-list">
+                        {% for item in stats %}
+                          <li>
+                            <div class="summary-item-label">{{ item.value }}</div>
+                            <div class="summary-bar">
+                              <span style="width: {{ item.percent }}%"></span>
+                            </div>
+                            <span class="summary-item-count">{{ item.count }}</span>
+                          </li>
+                        {% endfor %}
+                      </ul>
+                    {% else %}
+                      <p class="muted">No data for this view.</p>
+                    {% endif %}
+                    <p class="flip-hint">Click anywhere on this card to reveal filters.</p>
+                  </div>
+                  <div class="flip-card-face flip-card-back">
+                    <div class="flip-card-back-header">
+                      <span>{{ field }} filters</span>
+                      <button type="button" class="flip-button reverse" data-flip-trigger="hide">← Back to summary</button>
+                    </div>
+                    {% set options = filter_options.get(field, []) %}
+                    {% if options %}
+                      <div class="filter-options">
+                        {% for option in options %}
+                          {% set option_id = 'filter-' ~ field|replace(' ', '-') ~ '-' ~ loop.index0 %}
+                          <label class="checkbox-option" for="{{ option_id }}">
+                            <input id="{{ option_id }}" type="checkbox" name="{{ field }}" value="{{ option }}" {% if option in active_filters.get(field, []) %}checked{% endif %}>
+                            <span>{{ option }}</span>
+                          </label>
+                        {% endfor %}
+                      </div>
+                    {% else %}
+                      <p class="muted">No selectable values for this view.</p>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="filter-actions">
+        <div>
+          <button type="submit">Apply Filters</button>
+          <a class="button secondary" href="{{ clear_url }}">Clear All</a>
+        </div>
+        <small class="muted">Flip a card, tick your options, then apply filters.</small>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <table class="entity-table">
+      <thead>
+        <tr>
+          <th>Portrait</th>
+          <th>QID</th>
+          <th>Artists</th>
+          <th>Artworks</th>
+          <th>Exhibition participants</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entity in entities %}
+          <tr>
+            <td class="thumb-cell">
+              <div class="entity-thumb" data-qid="{{ entity.wikidata_id }}">
+                <span class="thumb-placeholder">Loading…</span>
+              </div>
+            </td>
+            <td>
+              <a href="{{ url_for('entity_detail', qid=entity.wikidata_id) }}">{{ entity.wikidata_id }}</a>
+            </td>
+            <td>
+              {% if entity.artists %}
+                <ul>
+                  {% for artist in entity.artists[:3] %}
+                    <li>
+                      {% if artist.moma_url %}
+                        <a href="{{ artist.moma_url }}" target="_blank" rel="noopener">{{ artist.display_name or '—' }}</a>
+                      {% else %}
+                        {{ artist.display_name or '—' }}
+                      {% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+                {% if entity.artists|length > 3 %}
+                  <small>+ {{ entity.artists|length - 3 }} more</small>
+                {% endif %}
+              {% else %}
+                <span class="muted">None</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if entity.artworks %}
+                <ul>
+                  {% for artwork in entity.artworks[:3] %}
+                    <li>
+                      {% if artwork.moma_url %}
+                        <a href="{{ artwork.moma_url }}" target="_blank" rel="noopener">{{ artwork.title or 'Untitled' }}</a>
+                      {% else %}
+                        {{ artwork.title or 'Untitled' }}
+                      {% endif %}
+                      <span class="muted">({{ artwork.date or 'n.d.' }})</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+                {% if entity.artworks|length > 3 %}
+                  <small>+ {{ entity.artworks|length - 3 }} more</small>
+                {% endif %}
+              {% else %}
+                <span class="muted">None</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if entity.exhibitions %}
+                <ul>
+                  {% for record in entity.exhibitions[:3] %}
+                    <li>
+                      {% if record.participant_url %}
+                        <a href="{{ record.participant_url }}" target="_blank" rel="noopener">{{ record.display_name or '—' }}</a>
+                      {% else %}
+                        {{ record.display_name or '—' }}
+                      {% endif %}
+                      <span class="muted">({{ record.role or 'role n/a' }})</span>
+                    </li>
+                  {% endfor %}
+                </ul>
+                {% if entity.exhibitions|length > 3 %}
+                  <small>+ {{ entity.exhibitions|length - 3 }} more</small>
+                {% endif %}
+              {% else %}
+                <span class="muted">None</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="5" class="muted">No entities match your search or filters.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  {% if total_pages > 1 %}
+    <nav class="pagination">
+      {% if prev_url %}
+        <a href="{{ prev_url }}">&laquo; Previous</a>
+      {% endif %}
+      <span>Page {{ page }} of {{ total_pages }}</span>
+      {% if next_url %}
+        <a href="{{ next_url }}">Next &raquo;</a>
+      {% endif %}
+    </nav>
+  {% endif %}
+
+  <script>
+    const flipCards = Array.from(document.querySelectorAll('[data-flip-card]'));
+    const insightsPanel = document.querySelector('[data-insights-panel]');
+    const insightsToggleBtn = document.querySelector('[data-insights-toggle]');
+
+    const setCardHeights = () => {
+      if (insightsPanel && insightsPanel.classList.contains('is-collapsed')) {
+        return;
+      }
+      flipCards.forEach((card) => {
+        const inner = card.querySelector('.flip-card-inner');
+        const front = card.querySelector('.flip-card-front');
+        const back = card.querySelector('.flip-card-back');
+        if (!inner || !front || !back) {
+          return;
+        }
+        const desiredHeight = Math.max(front.scrollHeight, back.scrollHeight);
+        card.style.setProperty('--flip-card-height', `${desiredHeight}px`);
+        inner.style.setProperty('--flip-card-height', `${desiredHeight}px`);
+      });
+    };
+
+    setCardHeights();
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(setCardHeights, 150);
+    });
+
+    const updateInsightsToggle = (collapsed) => {
+      if (!insightsToggleBtn) {
+        return;
+      }
+      insightsToggleBtn.textContent = collapsed ? 'Expand insights' : 'Collapse insights';
+      insightsToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    };
+
+    if (insightsToggleBtn && insightsPanel) {
+      insightsToggleBtn.addEventListener('click', () => {
+        const collapsed = insightsPanel.classList.toggle('is-collapsed');
+        updateInsightsToggle(collapsed);
+        if (!collapsed) {
+          requestAnimationFrame(() => setCardHeights());
+        }
+      });
+    }
+
+    flipCards.forEach((card) => {
+      const toggles = card.querySelectorAll('[data-flip-trigger]');
+      const handleToggle = (target, event) => {
+        if (event) {
+          event.preventDefault();
+        }
+        const action = target.getAttribute('data-flip-trigger');
+        if (action === 'show') {
+          card.classList.add('is-flipped');
+        } else {
+          card.classList.remove('is-flipped');
+        }
+      };
+
+      toggles.forEach((toggle) => {
+        toggle.addEventListener('click', (event) => {
+          // Ignore clicks originating from form controls so users can interact with checkboxes normally.
+          if (event.target.matches('input, label') || event.target.closest('label')) {
+            return;
+          }
+          handleToggle(toggle, event);
+        });
+
+        if (toggle.hasAttribute('tabindex')) {
+          toggle.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              handleToggle(toggle, event);
+            }
+          });
+        }
+      });
+    });
+
+    const thumbElements = document.querySelectorAll('.entity-thumb');
+    thumbElements.forEach((thumb) => {
+      const qid = thumb.dataset.qid;
+      if (!qid) {
+        return;
+      }
+      fetch(`/entity/${qid}/image`)
+        .then((response) => response.json())
+        .then((payload) => {
+          thumb.innerHTML = '';
+          if (payload.image_url) {
+            const link = document.createElement('a');
+            link.href = payload.image_url;
+            link.target = '_blank';
+            link.rel = 'noopener';
+
+            const img = document.createElement('img');
+            img.src = payload.image_url;
+            img.alt = `Portrait for ${qid}`;
+            img.loading = 'lazy';
+            link.appendChild(img);
+
+            thumb.appendChild(link);
+          } else {
+            const span = document.createElement('span');
+            span.className = 'thumb-placeholder muted';
+            span.textContent = payload.error ? 'Unavailable' : 'No image';
+            if (payload.error) {
+              span.title = payload.error;
+            }
+            thumb.appendChild(span);
+          }
+        })
+        .catch(() => {
+          thumb.innerHTML = '';
+          const span = document.createElement('span');
+          span.className = 'thumb-placeholder muted';
+          span.textContent = 'Image unavailable';
+          thumb.appendChild(span);
+        });
+    });
+  </script>
+{% endblock %}

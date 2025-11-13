@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}MoMA Linked Data Explorer{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <h1><a href="{{ url_for('index') }}">New York's Museum of Modern Art Linked Data Explorer</a></h1>
+        <p class="tagline">Artists + exhibitions joined via Wikidata IDs ({{ total_entities }} entities)</p>
+      </div>
+    </header>
+    <main class="container">
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">
+      <div class="container">
+        <p class="notice">
+          This educational project uses MoMA datasets but is not endorsed by MoMA and does not use MoMA trademarks. Do not mislead others or misrepresent the datasets or their source; whenever they are transformed, translated, enriched, or otherwise modified, clearly note the changes and consider sharing derivative datasets without reuse restrictions. Always acknowledge MoMA and cite the appropriate DOI when publishing to reduce orphaned data. All rights remain with the respective copyright holders.
+        </p>
+        <p>Datasets © MoMA (CC0). UI built with Flask. <a href="{{ url_for('attribution') }}">Attribution &amp; Use Notice</a></p>
+      </div>
+    </footer>
+  </body>
+</html>
